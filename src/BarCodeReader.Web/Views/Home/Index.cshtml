@@ -1,0 +1,129 @@
+﻿@{
+    ViewData["Title"] = "Home Page";
+}
+
+<div class="text-center">
+    <h1 class="display-4">Welcome</h1>
+    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+</div>
+
+<div class="container">
+    <button id="btnStart">Iniciar</button>
+
+    <button id="btnStop">Parar</button>
+
+    <span id="code"></span>
+
+    <div id="reader" class="viewport"></div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/quagga-js/quagga.min.js" asp-append-version="false"></script>
+
+    <script>
+        const btnStart = document.getElementById('btnStart');
+
+        const btnStop = document.getElementById('btnStop');
+
+        btnStart.addEventListener('click', function () {
+
+            document.getElementById('code').innerText = '';
+
+            startReader();
+        });
+
+        btnStop.addEventListener('click', function () {
+
+            document.getElementById('code').innerText = '';
+
+            stopReader();
+        });
+
+        Quagga.onDetected(function(data) {
+
+            if (!containsOnlyDigits(data.codeResult.code)) {
+                console.log("Invalid barcode detected:", data.codeResult.code);
+                return;
+            }
+
+            console.log("Barcode detected:", data.codeResult.code);
+
+            document.getElementById('code').innerText = data.codeResult.code;
+
+            stopReader();
+        });
+
+        function containsOnlyDigits(str) {
+          return /^\d+$/.test(str);
+        }
+
+        Quagga.onProcessed(function(result) {
+            var drawingCtx = Quagga.canvas.ctx.overlay,
+                drawingCanvas = Quagga.canvas.dom.overlay;
+
+            if (result) {
+                if (result.boxes) {
+                    drawingCtx.clearRect(0, 0, parseInt(drawingCanvas.getAttribute("width")), parseInt(drawingCanvas.getAttribute("height")));
+                    result.boxes.filter(function (box) {
+                        return box !== result.box;
+                    }).forEach(function (box) {
+                        Quagga.ImageDebug.drawPath(box, {x: 0, y: 1}, drawingCtx, {color: "green", lineWidth: 2});
+                    });
+                }
+
+                if (result.box) {
+                    Quagga.ImageDebug.drawPath(result.box, {x: 0, y: 1}, drawingCtx, {color: "#00F", lineWidth: 2});
+                }
+
+                if (result.codeResult && result.codeResult.code) {
+                    Quagga.ImageDebug.drawPath(result.line, {x: 'x', y: 'y'}, drawingCtx, {color: 'red', lineWidth: 3});
+                }
+            }
+        });
+
+        function startReader() {
+
+            document.getElementById('reader').style.display = 'block';
+
+            Quagga.init({
+                inputStream : {
+                    name : "Live",
+                    type : "LiveStream",
+                    target: document.querySelector('#reader'),
+                    constraints: {
+                        width: {min: 640},
+                        height: {min: 480},
+                        aspectratio: {min: 1, max: 100},
+                        facingmode: "environment" // or user
+                    }
+                },
+                locator: {
+                    patchSize: "medium",
+                    halfSample: true
+                },
+                numOfWorkers: 4,
+                frequency: 10,
+                decoder : {
+                    readers : ["code_128_reader"]
+                },
+                locate: true
+                }, 
+                function(err) {
+                    if (err) {
+                        console.log(err);
+                        return
+                    }
+                    console.log("Initialization finished. Ready to start");
+
+                    Quagga.start();
+                }
+            );
+        }
+
+        function stopReader() {
+            Quagga.stop();
+
+            document.getElementById('reader').style.display = 'none';
+        }
+    </script>
+}
